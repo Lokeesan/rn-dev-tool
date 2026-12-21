@@ -1,0 +1,62 @@
+{
+  "name": "rn-devtool-bridge",
+  "version": "0.1.0",
+  "description": "Send structured events (network, Redux, custom) from a React Native app to a dev tool, and receive them on the dev tool side.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    "./emitter": {
+      "types": "./dist/emitter/index.d.ts",
+      "default": "./dist/emitter/index.js"
+    },
+    "./receiver": {
+      "types": "./dist/receiver/index.d.ts",
+      "default": "./dist/receiver/index.js"
+    },
+    "./protocol": {
+      "types": "./dist/protocol.d.ts",
+      "default": "./dist/protocol.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "emitter": [
+        "dist/emitter/index.d.ts"
+      ],
+      "receiver": [
+        "dist/receiver/index.d.ts"
+      ],
+      "protocol": [
+        "dist/protocol.d.ts"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node test/e2e.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "peerDependencies": {
+    "react-native": ">=0.72"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/ws": "^8.5.12",
+    "typescript": "^5",
+    "@reduxjs/toolkit": "^2.5.0"
+  }
+}

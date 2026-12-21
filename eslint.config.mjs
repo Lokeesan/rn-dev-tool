@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Standalone npm packages, linted/built on their own:
+    "packages/**",
   ]),
 ]);
 
