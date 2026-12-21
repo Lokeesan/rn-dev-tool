@@ -38,9 +38,9 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepare": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node test/e2e.mjs",
-    "prepublishOnly": "npm run build"
+    "test": "npm run build && node test/e2e.mjs"
   },
   "dependencies": {
     "ws": "^8.18.0"
@@ -58,5 +58,9 @@
     "@types/ws": "^8.5.12",
     "typescript": "^5",
     "@reduxjs/toolkit": "^2.5.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/Lokeesan/rn-devtool-bridge.git"
   }
 }
