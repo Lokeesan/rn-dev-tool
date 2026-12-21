@@ -172,7 +172,23 @@ export async function GET(req: Request) {
     }
   }
 
-  // 2) Metro CDP fallback: global.__REDUX_STORE__
+  // An app using the bridge but without reduxEnhancer: say so instead of opening a
+  // Metro debugger connection on every refresh (each one logs "Connection established/closed").
+  const bridgeApp = receiver.getSessions().find((s) => s.connected);
+  if (bridgeApp && url.searchParams.get("cdp") !== "1") {
+    return Response.json(
+      {
+        ok: false,
+        title: bridgeApp.hello?.appName ?? "app",
+        source: "rn-devtool-bridge",
+        error:
+          "App is connected but doesn't send Redux state. Add reduxEnhancer(devtool) to your store's enhancers.",
+      },
+      { status: 422 },
+    );
+  }
+
+  // 2) Metro CDP fallback: global.__REDUX_STORE__ (apps without the bridge)
   try {
     const target = await resolveMetroInspectorTarget(targetId, req.signal);
     if (!target) {

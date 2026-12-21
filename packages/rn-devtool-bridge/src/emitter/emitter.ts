@@ -88,14 +88,6 @@ const noopEmitter = (sessionId: string): DevToolEmitter<any, any> => ({
   close() {},
 });
 
-/**
- * Create the app-side emitter.
- *
- *   type MyEvents = { PAYMENT_STEP: { step: string } };
- *   type MyCommands = { CLEAR_CACHE: {} };
- *   const devtool = createEmitter<MyEvents, MyCommands>({ appName: 'MyApp' });
- *   devtool.emit('PAYMENT_STEP', { step: 'card' }); // checked
- */
 export function createEmitter<E extends EventMap = {}, C extends CommandMap = {}>(options: EmitterOptions): DevToolEmitter<E, C> {
   const sessionId = makeSessionId();
   const enabled = options.enabled ?? (typeof __DEV__ !== 'undefined' ? !!__DEV__ : true);

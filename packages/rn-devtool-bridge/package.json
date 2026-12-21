@@ -1,6 +1,6 @@
 {
   "name": "rn-devtool-bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "React Native dev tool: send network, Redux and custom events from your app to a local dashboard that starts with Metro.",
   "license": "MIT",
   "type": "module",
@@ -59,7 +59,8 @@
     "test": "npm run build && npm run test:types && node test/e2e.mjs"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "next": "16.3.6"
   },
   "peerDependencies": {
     "react-native": ">=0.72"

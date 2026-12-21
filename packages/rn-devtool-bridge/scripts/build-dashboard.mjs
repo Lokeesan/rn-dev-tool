@@ -19,6 +19,13 @@ if (!existsSync(join(appDir, 'next.config.ts')) && !existsSync(join(appDir, 'nex
   process.exit(1);
 }
 
+// The dashboard's own dependencies (next, react...) live in the repo root's node_modules.
+if (!existsSync(join(appDir, 'node_modules', 'next', 'package.json'))) {
+  const pm = existsSync(join(appDir, 'pnpm-lock.yaml')) && !existsSync(join(appDir, 'package-lock.json')) ? 'pnpm' : 'npm';
+  console.log(`[build-dashboard] Next.js isn't installed in ${appDir}; running \`${pm} install\` there first`);
+  execSync(`${pm} install`, { cwd: appDir, stdio: 'inherit' });
+}
+
 console.log(`[build-dashboard] next build in ${appDir}`);
 execSync('npx next build', { cwd: appDir, stdio: 'inherit', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } });
 

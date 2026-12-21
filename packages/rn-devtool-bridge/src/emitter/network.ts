@@ -23,7 +23,7 @@ let reqCounter = 0;
 
 export interface CaptureNetworkOptions {
   /** Requests whose URL matches are not captured. Metro's /symbolicate and /logs are always ignored. */
-  ignoreUrls?: RegExp[];
+  ignoreUrls?: string[];
   /** Max captured body size in characters. Default 256 KB. */
   maxBodySize?: number;
   /**
@@ -49,7 +49,7 @@ export function captureNetwork<E extends EventMap, C extends CommandMap>(
   const maxBody = opts.maxBodySize ?? MAX_BODY;
   const curlMode = opts.curl ?? 'full';
 
-  const ignore = [/\/symbolicate$/, /\/logs$/, ...(opts.ignoreUrls ?? [])];
+  const ignore = [/\/symbolicate$/, /\/logs$/, ...(opts.ignoreUrls?.map((url) => new RegExp(url)) ?? [])];
   const proto = XMLHttpRequest.prototype as any;
   const origOpen = proto.open;
   const origSetHeader = proto.setRequestHeader;

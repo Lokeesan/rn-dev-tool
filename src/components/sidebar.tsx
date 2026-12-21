@@ -7,7 +7,6 @@ import {
   ScrollText,
   Terminal,
   Database,
-  Flame,
   Code,
   Link2,
   Loader2,
@@ -24,7 +23,6 @@ const MENU = [
   { href: "/logs", label: "logger", icon: ScrollText },
   { href: "/requests", label: "Requests", icon: Code },
   { href: "/store", label: "Store", icon: Database },
-  { href: "/profiler", label: "Profiler", icon: Flame },
   { href: "/deep-link", label: "Deep Link", icon: Link2 },
 ];
 
