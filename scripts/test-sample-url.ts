@@ -19,8 +19,7 @@ const body = JSON.stringify(
   2,
 );
 
-const targetUrl =
-  "https://qa-api-customer-2.rafeeq.xyz/api/customer/v3/order-product/vendor/history";
+const targetUrl = "";
 
 const sp = new URLSearchParams();
 sp.set("url", targetUrl);

@@ -1,9 +1,9 @@
 export type DeepLinkPlatform = "ios" | "android";
 
-export const DEFAULT_DEEP_LINK_BASE = "https://gorafeeq.com/gorafeeq";
+export const DEFAULT_DEEP_LINK_BASE = "";
 
 export const DEFAULT_DEEP_LINK_PARAMS_JSON = `{
-  "pay_for_me_token": "wiolevXomFcqNPvAwNC7KORwcIL2oID0Zf08eXmV03Pv1rG6eraJ73atG_Il3eLNZW0Ymf6OrG-TwV8WC_PxUw"
+  "token": ""
 }`;
 
 export type DeepLinkParamsResult =
