@@ -1,24 +1,24 @@
-# rn-devtool
+# rn-devtool-bridge
 
 A dev tool for React Native: captures API calls (with curl), Redux and your own events in the app, and shows them in a local dashboard that starts with Metro.
 
 ## Quick start
 
 ```sh
-yarn add -D rn-devtool 
+yarn add -D rn-devtool-bridge 
 ------------ or ------------
-npm install -D rn-devtool
+npm install -D rn-devtool-bridge
 ```
 
 ```js
 // metro.config.js: starts the dashboard (http://localhost:8098) with Metro
-const { withRnDevtool } = require('rn-devtool/metro');
+const { withRnDevtool } = require('rn-devtool-bridge/metro');
 module.exports = withRnDevtool(config);
 ```
 
 ```ts
 // src/devtool.ts, imported first in index.js
-import { createEmitter, captureNetwork } from 'rn-devtool/emitter';
+import { createEmitter, captureNetwork } from 'rn-devtool-bridge/emitter';
 export const devtool = createEmitter({ appName: 'MyApp' }); // no-op outside __DEV__
 captureNetwork(devtool);
 ```

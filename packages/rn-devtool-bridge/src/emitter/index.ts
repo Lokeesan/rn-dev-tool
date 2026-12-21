@@ -1,6 +1,6 @@
 // React Native side.
 //
-//   import { createEmitter, captureNetwork, reduxEnhancer } from 'rn-devtool/emitter';
+//   import { createEmitter, captureNetwork, reduxEnhancer } from 'rn-devtool-bridge/emitter';
 //
 //   export const devtool = createEmitter({ appName: 'MyApp' }); // no-op outside __DEV__
 //   captureNetwork(devtool);

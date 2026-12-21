@@ -72,7 +72,7 @@ function openBrowser() {
 if (!existsSync(server)) {
   console.error(`[rn-devtool] Dashboard build not found at ${server}.
 This happens when the package is used from source. Build it with:
-  npm run build:dashboard   (inside packages/rn-devtool)`);
+  npm run build:dashboard   (inside packages/rn-devtool-bridge)`);
   process.exit(1);
 }
 

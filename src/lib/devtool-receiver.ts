@@ -1,5 +1,5 @@
-// Server-only: the shared rn-devtool receiver for this Next.js process.
-import { getReceiver, type DevToolReceiver } from "rn-devtool/receiver";
+// Server-only: the shared rn-devtool-bridge receiver for this Next.js process.
+import { getReceiver, type DevToolReceiver } from "rn-devtool-bridge/receiver";
 
 export const RECEIVER_PORT = Number(process.env.RN_DEVTOOL_RECEIVER_PORT ?? 8099);
 

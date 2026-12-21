@@ -1,7 +1,7 @@
 // Metro integration: starts the rn-devtool dashboard when Metro starts.
 //
 //   // metro.config.js
-//   const { withRnDevtool } = require('rn-devtool/metro');
+//   const { withRnDevtool } = require('rn-devtool-bridge/metro');
 //   module.exports = withRnDevtool(config);            // config from getDefaultConfig(...)
 //
 // It only starts for commands that run the dev server (react-native start, expo start,
@@ -12,7 +12,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 
 const DEV_SERVER_COMMANDS = ['start', 'run:ios', 'run:android', 'run-ios', 'run-android'];
-const STARTED = Symbol.for('rn-devtool.metro.started');
+const STARTED = Symbol.for('rn-devtool-bridge.metro.started');
 
 function shouldStart() {
   if (process.env.RN_DEVTOOL === '0' || process.env.RN_DEVTOOL === 'false') return false;

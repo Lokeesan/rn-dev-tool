@@ -1,7 +1,7 @@
 // Dev tool side (Node.js). Starts a WebSocket server that React Native apps
 // connect to, keeps a bounded history per app session, and sends commands back.
 //
-//   import { getReceiver } from 'rn-devtool/receiver';
+//   import { getReceiver } from 'rn-devtool-bridge/receiver';
 //
 //   const receiver = getReceiver();                  // one shared instance per process
 //   const off = receiver.onEvent((event) => { ... });
@@ -108,7 +108,7 @@ export function createReceiver<E extends EventMap = {}, C extends CommandMap = {
   const ownServer = !options.server;
   const server = options.server ?? http.createServer((_req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end('rn-devtool receiver');
+    res.end('rn-devtool-bridge receiver');
   });
   const wss = new WebSocketServer({ noServer: true, maxPayload: options.maxFrameBytes ?? 5 * 1024 * 1024 });
 
@@ -303,7 +303,7 @@ export function createReceiver<E extends EventMap = {}, C extends CommandMap = {
   return receiver;
 }
 
-const GLOBAL_KEY = Symbol.for('rn-devtool.receiver');
+const GLOBAL_KEY = Symbol.for('rn-devtool-bridge.receiver');
 
 /**
  * One receiver per process. Use this in Next.js: route modules are re-evaluated
