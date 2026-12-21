@@ -1,4 +1,4 @@
-// Reads Redux state from the RN app. Prefers rn-devtool-bridge (reduxEnhancer in the app);
+// Reads Redux state from the RN app. Prefers rn-devtool (reduxEnhancer in the app);
 // falls back to Metro CDP Runtime.evaluate on global.__REDUX_STORE__.
 // Short-lived connection so it does not hold the single Metro debugger slot.
 // Dev tool only: connects to localhost, never to a user-supplied host.
@@ -147,7 +147,7 @@ export async function GET(req: Request) {
   const path = url.searchParams.get("path")?.trim() ?? "";
   const targetId = readTargetIdFromUrl(url);
 
-  // 1) rn-devtool-bridge: app uses reduxEnhancer(devtool)
+  // 1) rn-devtool: app uses reduxEnhancer(devtool)
   const receiver = devtoolReceiver();
   const sessionId = reduxSessionId(receiver, url.searchParams.get("session"));
   if (sessionId) {
@@ -159,14 +159,14 @@ export async function GET(req: Request) {
       return Response.json({
         ok: true,
         title,
-        source: "rn-devtool-bridge",
+        source: "rn-devtool",
         path: path || undefined,
         fetchedAt: Date.now(),
         state,
       });
     } catch (err) {
       return Response.json(
-        { ok: false, title, source: "rn-devtool-bridge", error: (err as Error).message },
+        { ok: false, title, source: "rn-devtool", error: (err as Error).message },
         { status: path ? 400 : 504 },
       );
     }
@@ -180,7 +180,7 @@ export async function GET(req: Request) {
       {
         ok: false,
         title: bridgeApp.hello?.appName ?? "app",
-        source: "rn-devtool-bridge",
+        source: "rn-devtool",
         error:
           "App is connected but doesn't send Redux state. Add reduxEnhancer(devtool) to your store's enhancers.",
       },

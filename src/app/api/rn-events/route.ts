@@ -1,4 +1,4 @@
-// Streams rn-devtool-bridge events (network, Redux, custom) to the browser as SSE.
+// Streams rn-devtool events (network, Redux, custom) to the browser as SSE.
 // On connect it sends the current sessions and the stored history, then live events.
 import { devtoolReceiver } from "@/lib/devtool-receiver";
 

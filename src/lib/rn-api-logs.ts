@@ -178,7 +178,7 @@ export function endpointCallCount(
 ): number {
   return rows.filter((r) => r.endpointKey === endpointKey).length;
 }
-// ---------- rows from rn-devtool-bridge events ----------
+// ---------- rows from rn-devtool events ----------
 
 type BridgeApiEvent = {
   type: string;
