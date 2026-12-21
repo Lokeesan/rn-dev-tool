@@ -10,10 +10,11 @@
 // plain actions that reach the reducers (thunks are already resolved).
 // No dependency on redux itself: works with Redux 4/5 and RTK 1/2.
 
-import type { DevToolEmitter } from './emitter.js';
-import { diffState } from './diff.js';
-import { toSerializable } from './serialize.js';
-import type { ReduxActionPayload, ReduxStatePayload } from '../protocol.js';
+import type { DevToolEmitter } from './emitter.ts';
+import type { CommandMap, EventMap } from '../protocol.ts';
+import { diffState } from './diff.ts';
+import { toSerializable } from './serialize.ts';
+
 
 export const SET_STATE_ACTION = '@@rn-devtool/SET_STATE';
 
@@ -32,7 +33,11 @@ type Reducer = (state: any, action: any) => any;
 // Kept loose on purpose so it fits every redux version's StoreEnhancer type.
 type StoreEnhancer = (createStore: any) => any;
 
-export function reduxEnhancer(emitter: DevToolEmitter, opts: ReduxEnhancerOptions = {}): StoreEnhancer {
+export function reduxEnhancer<E extends EventMap, C extends CommandMap>(
+  anyEmitter: DevToolEmitter<E, C>,
+  opts: ReduxEnhancerOptions = {},
+): StoreEnhancer {
+  const emitter = anyEmitter as unknown as DevToolEmitter; // only built-in events/commands are used here
   if (!emitter.enabled) return (createStore: any) => createStore;
 
   const sanitizeState = opts.sanitizeState ?? ((s: any) => s);
@@ -53,7 +58,7 @@ export function reduxEnhancer(emitter: DevToolEmitter, opts: ReduxEnhancerOption
 
       const sendState = (type: 'REDUX_INIT' | 'REDUX_STATE') => {
         try {
-          emitter.emit<ReduxStatePayload>(type, { seq, state: toSerializable(sanitizeState(store.getState())) }, { priority: true });
+          emitter.emit(type, { seq, state: toSerializable(sanitizeState(store.getState())) }, { priority: true });
         } catch {}
       };
       sendState('REDUX_INIT');
@@ -73,7 +78,7 @@ export function reduxEnhancer(emitter: DevToolEmitter, opts: ReduxEnhancerOption
           setTimeout(() => {
             try {
               const { changes, truncated } = diffState(sanitizeState(prev), sanitizeState(next), opts.maxDiff);
-              emitter.emit<ReduxActionPayload>('REDUX_ACTION', {
+              emitter.emit('REDUX_ACTION', {
                 seq: n,
                 action: toSerializable(sanitizeAction(action)),
                 diff: changes.map((c) => ({ ...c, value: toSerializable(c.value), oldValue: toSerializable(c.oldValue) })),
@@ -92,11 +97,9 @@ export function reduxEnhancer(emitter: DevToolEmitter, opts: ReduxEnhancerOption
       emitter.onCommand((cmd) => {
         if (cmd.type === 'GET_STATE') sendState('REDUX_STATE');
         else if (cmd.type === 'DISPATCH') {
-          const action = (cmd as { action?: AnyAction }).action;
-          if (action && typeof action.type === 'string') store.dispatch(action);
-        }
-        else if (cmd.type === 'SET_STATE') {
-          baseDispatch({ type: SET_STATE_ACTION, state: (cmd as { state: unknown }).state });
+          if (cmd.action && typeof cmd.action.type === 'string') store.dispatch(cmd.action);
+        } else if (cmd.type === 'SET_STATE') {
+          baseDispatch({ type: SET_STATE_ACTION, state: cmd.state });
           sendState('REDUX_STATE');
         }
       });

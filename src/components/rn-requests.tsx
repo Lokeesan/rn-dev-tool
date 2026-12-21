@@ -7,9 +7,16 @@ import { Button } from "@/components/ui/button";
 import { useAppStore } from "@/lib/store";
 import {
   type ApiRequestRow,
+  apiRequestsFromEvents,
   apiRequestsFromLogs,
   endpointCallCount,
 } from "@/lib/rn-api-logs";
+import {
+  clearDevtoolEvents,
+  getDevtoolSnapshot,
+  reconnectDevtoolEvents,
+  subscribeDevtoolEvents,
+} from "@/lib/devtool-events";
 import {
   type Log,
   clearRnLogStream,
@@ -72,6 +79,10 @@ export function RnRequests() {
   const snap = getRnLogStreamSnapshot();
   const [logs, setLogs] = useState<Log[]>(() => snap.logs);
   const [status, setStatus] = useState(() => snap.status);
+  const bridgeSnap = getDevtoolSnapshot();
+  const [bridgeEvents, setBridgeEvents] = useState(() => bridgeSnap.events);
+  const [bridgeStatus, setBridgeStatus] = useState(() => bridgeSnap.status);
+  const [bridgeLive, setBridgeLive] = useState(() => bridgeSnap.sessions.some((s) => s.connected));
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -87,7 +98,20 @@ export function RnRequests() {
     setStatus(nextStatus);
   }), []);
 
-  const allRows = useMemo(() => apiRequestsFromLogs(logs), [logs]);
+  useEffect(() => subscribeDevtoolEvents((nextEvents, sessions, nextStatus) => {
+    setBridgeEvents(nextEvents);
+    setBridgeStatus(nextStatus);
+    setBridgeLive(sessions.some((s) => s.connected));
+  }), []);
+
+  // rn-devtool-bridge events first; console-log groups still work for apps without the emitter.
+  const allRows = useMemo(
+    () =>
+      [...apiRequestsFromEvents(bridgeEvents), ...apiRequestsFromLogs(logs)].sort(
+        (a, b) => b.ts - a.ts,
+      ),
+    [bridgeEvents, logs],
+  );
 
   const rows = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
@@ -100,7 +124,8 @@ export function RnRequests() {
     });
   }, [allRows, deferredQuery]);
 
-  const connected = status.startsWith("Connected");
+  const connected = bridgeLive || status.startsWith("Connected");
+  const headerStatus = bridgeLive ? bridgeStatus : status;
 
   const selectedRow = useMemo(
     () => rows.find((r) => r.id === selectedId) ?? null,
@@ -132,14 +157,28 @@ export function RnRequests() {
                 connected ? "bg-success" : "animate-pulse bg-warning",
               )}
             />
-            <span className="truncate">{status}</span>
+            <span className="truncate">{headerStatus}</span>
           </span>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="secondary" size="sm" onClick={clearRnLogStream}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              clearRnLogStream();
+              void clearDevtoolEvents();
+            }}
+          >
             Clear
           </Button>
-          <Button variant="secondary" size="sm" onClick={reconnectRnLogStream}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              reconnectRnLogStream();
+              reconnectDevtoolEvents();
+            }}
+          >
             Reconnect
           </Button>
           <ThemeToggle />
@@ -149,7 +188,7 @@ export function RnRequests() {
       <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[11px] text-muted-foreground">
-            API calls from Metro console groups (🌐 METHOD: … STATUS: …)
+            API calls from rn-devtool-bridge, plus Metro console groups (🌐 METHOD: … STATUS: …)
           </p>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -204,7 +243,7 @@ export function RnRequests() {
                     >
                       {deferredQuery.trim()
                         ? "No matching requests"
-                        : "waiting for API log groups…"}
+                        : "waiting for API calls…"}
                     </td>
                   </tr>
                 ) : (

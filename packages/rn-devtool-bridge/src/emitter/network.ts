@@ -7,10 +7,10 @@
 // Gotcha handled below: `fetch` sets xhr.responseType = 'blob', so
 // xhr.responseText is unavailable and we read the Blob with FileReader.
 
-import type { DevToolEmitter } from './emitter.js';
-import { redact, toSerializable, tryParseJson } from './serialize.js';
-import { buildCurl } from './curl.js';
-import type { ApiErrorPayload, ApiRequestPayload, ApiResponsePayload } from '../protocol.js';
+import type { DevToolEmitter } from './emitter.ts';
+import { redact, toSerializable, tryParseJson } from './serialize.ts';
+import { buildCurl } from './curl.ts';
+import type { ApiErrorPayload, CommandMap, EventMap } from '../protocol.ts';
 
 const MAX_BODY = 256 * 1024; // chars, default
 const TEXTUAL = /json|text|xml|html|javascript|x-www-form-urlencoded|graphql/i;
@@ -39,7 +39,11 @@ export interface CaptureNetworkOptions {
  * Captures every request made through XMLHttpRequest, which in React Native
  * covers axios, fetch, RTK Query, Apollo, ky... Returns an uninstall function.
  */
-export function captureNetwork(emitter: DevToolEmitter, opts: CaptureNetworkOptions = {}): () => void {
+export function captureNetwork<E extends EventMap, C extends CommandMap>(
+  anyEmitter: DevToolEmitter<E, C>,
+  opts: CaptureNetworkOptions = {},
+): () => void {
+  const emitter = anyEmitter as unknown as DevToolEmitter; // only built-in events are sent here
   if (!emitter.enabled || typeof XMLHttpRequest === 'undefined') return () => {};
   uninstall?.();
   const maxBody = opts.maxBodySize ?? MAX_BODY;
@@ -79,7 +83,7 @@ export function captureNetwork(emitter: DevToolEmitter, opts: CaptureNetworkOpti
             : body;
         curl = buildCurl({ method: m.method, url: m.url, headers: redacted ? redact(m.headers) : m.headers, body: curlBody });
       }
-      emitter.emit<ApiRequestPayload>('API_REQUEST', {
+      emitter.emit('API_REQUEST', {
         requestId: m.id, method: m.method, url: m.url,
         headers: redact(m.headers),
         body: serializeRequestBody(body, maxBody),
@@ -94,14 +98,14 @@ export function captureNetwork(emitter: DevToolEmitter, opts: CaptureNetworkOpti
       try {
         if (kind === 'load') {
           readResponseBody(xhr, maxBody).then(({ body: resBody, truncated }) => {
-            emitter.emit<ApiResponsePayload>('API_RESPONSE', {
+            emitter.emit('API_RESPONSE', {
               requestId: m.id, status: xhr.status,
               headers: redact(parseHeaders(xhr.getAllResponseHeaders())),
               body: redact(resBody), bodyTruncated: truncated, durationMs, curl,
             });
           });
         } else {
-          emitter.emit<ApiErrorPayload>('API_ERROR', {
+          emitter.emit('API_ERROR', {
             requestId: m.id, kind, durationMs, curl,
             message: kind === 'network' ? 'Network request failed' : kind === 'timeout' ? 'Request timed out' : 'Request aborted',
           });

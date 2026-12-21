@@ -8,12 +8,15 @@
 import {
   DEFAULT_PORT,
   PROTOCOL_VERSION,
+  type AnyCommand,
   type CommandEnvelope,
-  type DevToolCommand,
+  type CommandMap,
   type DevToolEvent,
+  type EventMap,
   type EventType,
+  type Events,
   type HelloPayload,
-} from '../protocol.js';
+} from '../protocol.ts';
 
 declare const __DEV__: boolean | undefined;
 declare const require: ((id: string) => any) | undefined;
@@ -37,15 +40,19 @@ export interface EmitterOptions {
   meta?: Record<string, unknown>;
 }
 
-export type CommandHandler = (command: DevToolCommand) => void;
+export type CommandHandler<C extends CommandMap = {}> = (command: AnyCommand<C>) => void;
 
-export interface DevToolEmitter {
+/**
+ * @typeParam E your own events: event name -> payload type
+ * @typeParam C your own commands: command name -> extra fields
+ */
+export interface DevToolEmitter<E extends EventMap = {}, C extends CommandMap = {}> {
   readonly sessionId: string;
   readonly enabled: boolean;
-  /** Queue an event. Never throws, never blocks. */
-  emit<P>(type: EventType, payload: P, options?: { priority?: boolean }): void;
-  /** Listen for commands from the dev tool. Returns an unsubscribe function. */
-  onCommand(handler: CommandHandler): () => void;
+  /** Queue an event. The payload type is checked against the event name. Never throws, never blocks. */
+  emit<K extends EventType<E>>(type: K, payload: Events<E>[K], options?: { priority?: boolean }): void;
+  /** Listen for commands from the dev tool. Narrow with `command.type`. Returns an unsubscribe function. */
+  onCommand(handler: CommandHandler<C>): () => void;
   isConnected(): boolean;
   /** Close the socket and stop reconnecting. */
   close(): void;
@@ -72,7 +79,7 @@ function detectHost(RN: any): string {
   return RN?.Platform?.OS === 'android' ? '10.0.2.2' : 'localhost';
 }
 
-const noopEmitter = (sessionId: string): DevToolEmitter => ({
+const noopEmitter = (sessionId: string): DevToolEmitter<any, any> => ({
   sessionId,
   enabled: false,
   emit() {},
@@ -81,7 +88,15 @@ const noopEmitter = (sessionId: string): DevToolEmitter => ({
   close() {},
 });
 
-export function createEmitter(options: EmitterOptions): DevToolEmitter {
+/**
+ * Create the app-side emitter.
+ *
+ *   type MyEvents = { PAYMENT_STEP: { step: string } };
+ *   type MyCommands = { CLEAR_CACHE: {} };
+ *   const devtool = createEmitter<MyEvents, MyCommands>({ appName: 'MyApp' });
+ *   devtool.emit('PAYMENT_STEP', { step: 'card' }); // checked
+ */
+export function createEmitter<E extends EventMap = {}, C extends CommandMap = {}>(options: EmitterOptions): DevToolEmitter<E, C> {
   const sessionId = makeSessionId();
   const enabled = options.enabled ?? (typeof __DEV__ !== 'undefined' ? !!__DEV__ : true);
   if (!enabled) return noopEmitter(sessionId);
@@ -92,7 +107,7 @@ export function createEmitter(options: EmitterOptions): DevToolEmitter {
   const flushInterval = options.flushInterval ?? 100;
   const batchSize = options.batchSize ?? 50;
 
-  const handlers = new Set<CommandHandler>();
+  const handlers = new Set<CommandHandler<C>>();
   let queue: string[] = [];
   let ws: WebSocket | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -112,11 +127,11 @@ export function createEmitter(options: EmitterOptions): DevToolEmitter {
   const helloFrame = () =>
     JSON.stringify({ id: `${sessionId}:0`, sessionId, type: 'HELLO', timestamp: Date.now(), payload: hello });
 
-  function emit<P>(type: EventType, payload: P, opts?: { priority?: boolean }) {
+  function emit(type: string, payload: unknown, opts?: { priority?: boolean }) {
     if (closed) return;
     let frame: string;
     try {
-      const event: DevToolEvent<P> = { id: `${sessionId}:${++counter}`, sessionId, type, timestamp: Date.now(), payload };
+      const event: DevToolEvent = { id: `${sessionId}:${++counter}`, sessionId, type, timestamp: Date.now(), payload };
       frame = JSON.stringify(event);
     } catch {
       return; // unserializable payload: drop it, never crash the app
@@ -165,7 +180,7 @@ export function createEmitter(options: EmitterOptions): DevToolEmitter {
       flush();
     };
     socket.onmessage = (e: MessageEvent) => {
-      let envelope: CommandEnvelope;
+      let envelope: CommandEnvelope<C>;
       try {
         envelope = JSON.parse(String(e.data));
       } catch {
@@ -201,7 +216,7 @@ export function createEmitter(options: EmitterOptions): DevToolEmitter {
   return {
     sessionId,
     enabled: true,
-    emit,
+    emit: emit as DevToolEmitter<E, C>['emit'],
     onCommand(handler) {
       handlers.add(handler);
       return () => handlers.delete(handler);

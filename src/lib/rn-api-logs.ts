@@ -178,3 +178,75 @@ export function endpointCallCount(
 ): number {
   return rows.filter((r) => r.endpointKey === endpointKey).length;
 }
+// ---------- rows from rn-devtool-bridge events ----------
+
+type BridgeApiEvent = {
+  type: string;
+  sessionId: string;
+  timestamp: number;
+  payload: {
+    requestId: string;
+    method?: string;
+    url?: string;
+    status?: number;
+    body?: unknown;
+    curl?: string;
+    durationMs?: number;
+    message?: string;
+    kind?: string;
+  };
+};
+
+function pathOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.pathname + u.search;
+  } catch {
+    return url;
+  }
+}
+
+/** Network rows from API_REQUEST / API_RESPONSE / API_ERROR events, newest first. */
+export function apiRequestsFromEvents(events: readonly { type: string }[]): ApiRequestRow[] {
+  const byId = new Map<string, ApiRequestRow & { durationMs?: number; httpStatus?: number }>();
+  for (const raw of events) {
+    if (raw.type !== "API_REQUEST" && raw.type !== "API_RESPONSE" && raw.type !== "API_ERROR") continue;
+    const e = raw as BridgeApiEvent;
+    const key = `${e.sessionId}:${e.payload.requestId}`;
+    if (e.type === "API_REQUEST") {
+      const url = e.payload.url ?? "";
+      const path = pathOf(url);
+      const method = (e.payload.method ?? "GET").toUpperCase();
+      byId.set(key, {
+        id: key,
+        ts: e.timestamp,
+        method,
+        path,
+        summary: `${method} ${url}`,
+        status: null,
+        curl: e.payload.curl ?? null,
+        endpointKey: path.split("?")[0] ?? path,
+        groupText: e.payload.curl ?? "",
+        payloadData: e.payload.body ?? null,
+        responseData: null,
+      });
+      continue;
+    }
+    const row = byId.get(key);
+    if (!row) continue;
+    row.durationMs = e.payload.durationMs;
+    if (e.type === "API_RESPONSE") {
+      const code = e.payload.status ?? 0;
+      row.httpStatus = code;
+      row.status = code >= 200 && code < 400 ? "success" : "error";
+      row.responseData = e.payload.body ?? null;
+      row.summary = `${row.method} ${code} ${row.path} (${e.payload.durationMs ?? "?"} ms)`;
+    } else {
+      row.status = "error";
+      row.responseData = { error: e.payload.kind, message: e.payload.message };
+      row.summary = `${row.method} ${e.payload.kind ?? "error"} ${row.path}`;
+    }
+    row.curl = e.payload.curl ?? row.curl;
+  }
+  return [...byId.values()].sort((a, b) => b.ts - a.ts);
+}

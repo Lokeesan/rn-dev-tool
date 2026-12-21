@@ -9,17 +9,22 @@
 //
 // Runs in Node only (a Next.js route handler, a custom server, a CLI...), never in the browser.
 
-import http from 'node:http';
+import * as http from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
   DEFAULT_PORT,
+  type AnyCommand,
+  type AnyEvent,
   type CommandEnvelope,
-  type DevToolCommand,
+  type CommandMap,
   type DevToolEvent,
+  type EventMap,
+  type EventOf,
+  type EventType,
   type HelloPayload,
-} from '../protocol.js';
+} from '../protocol.ts';
 
-export * from '../protocol.js';
+export * from '../protocol.ts';
 
 export interface ReceiverOptions {
   /** Default 8099. Ignored when `server` is given. */
@@ -43,22 +48,30 @@ export interface Session {
   eventCount: number;
 }
 
-export type EventListener = (event: DevToolEvent) => void;
+export type EventListener<E extends EventMap = {}> = (event: AnyEvent<E>) => void;
 export type SessionsListener = (sessions: Session[]) => void;
 
-export interface DevToolReceiver {
+/**
+ * @typeParam E your own events: event name -> payload type (same map as the app's emitter)
+ * @typeParam C your own commands: command name -> extra fields
+ */
+export interface DevToolReceiver<E extends EventMap = {}, C extends CommandMap = {}> {
   /** Resolves once the server is listening. Rejects if the port is taken. */
   readonly ready: Promise<void>;
   readonly port: number;
-  /** Every event from every app, as it arrives. Returns an unsubscribe function. */
-  onEvent(listener: EventListener): () => void;
+  /** Every event from every app, as it arrives. Narrow with `event.type`. Returns an unsubscribe function. */
+  onEvent(listener: EventListener<E>): () => void;
+  /** Events of one type only, with the payload already typed. Returns an unsubscribe function. */
+  on<K extends EventType<E>>(type: K, listener: (event: EventOf<K, E>) => void): () => void;
   /** Called when an app connects, disconnects or says HELLO. Returns an unsubscribe function. */
   onSessionsChange(listener: SessionsListener): () => void;
   getSessions(): Session[];
   /** Stored history for one session, or all sessions merged in arrival order. */
-  getEvents(sessionId?: string): DevToolEvent[];
-  /** Send a command to one app. Returns false if that app is not connected. */
-  send(sessionId: string, command: DevToolCommand): boolean;
+  getEvents(sessionId?: string): AnyEvent<E>[];
+  /** Stored history of one event type. */
+  getEvents<K extends EventType<E>>(sessionId: string | undefined, type: K): EventOf<K, E>[];
+  /** Send a command to one app. The command's fields are checked against its type. Returns false if that app is not connected. */
+  send(sessionId: string, command: AnyCommand<C>): boolean;
   /** Forget history for one session, or all of them. */
   clear(sessionId?: string): void;
   close(): Promise<void>;
@@ -82,12 +95,12 @@ function isValidEvent(e: any): e is DevToolEvent {
   );
 }
 
-export function createReceiver(options: ReceiverOptions = {}): DevToolReceiver {
+export function createReceiver<E extends EventMap = {}, C extends CommandMap = {}>(options: ReceiverOptions = {}): DevToolReceiver<E, C> {
   const port = options.port ?? DEFAULT_PORT;
   const maxEvents = options.maxEventsPerSession ?? 5000;
 
   const sessions = new Map<string, SessionRecord>();
-  const eventListeners = new Set<EventListener>();
+  const eventListeners = new Set<(event: DevToolEvent) => void>();
   const sessionListeners = new Set<SessionsListener>();
   let order: DevToolEvent[] = []; // all events in arrival order, for getEvents()
   const maxOrder = maxEvents * 4;
@@ -217,28 +230,42 @@ export function createReceiver(options: ReceiverOptions = {}): DevToolReceiver {
     : Promise.resolve();
   ready.catch(() => {}); // callers can await it; avoid unhandled rejections otherwise
 
-  return {
+  const getEvents = (sessionId?: string, type?: string): DevToolEvent[] => {
+    let list: DevToolEvent[];
+    if (sessionId) list = [...(sessions.get(sessionId)?.events ?? [])];
+    else {
+      const present = new Set<DevToolEvent>();
+      for (const s of sessions.values()) s.events.forEach((e) => present.add(e));
+      list = order.filter((e) => present.has(e));
+    }
+    return type ? list.filter((e) => e.type === type) : list;
+  };
+
+  const receiver: DevToolReceiver<any, any> = {
     ready,
     port,
     onEvent(listener) {
-      eventListeners.add(listener);
-      return () => eventListeners.delete(listener);
+      const l = listener as (event: DevToolEvent) => void;
+      eventListeners.add(l);
+      return () => eventListeners.delete(l);
+    },
+    on(type, listener) {
+      const l = (e: DevToolEvent) => {
+        if (e.type === type) (listener as (event: DevToolEvent) => void)(e);
+      };
+      eventListeners.add(l);
+      return () => eventListeners.delete(l);
     },
     onSessionsChange(listener) {
       sessionListeners.add(listener);
       return () => sessionListeners.delete(listener);
     },
     getSessions,
-    getEvents(sessionId) {
-      if (sessionId) return [...(sessions.get(sessionId)?.events ?? [])];
-      const present = new Set<DevToolEvent>();
-      for (const s of sessions.values()) s.events.forEach((e) => present.add(e));
-      return order.filter((e) => present.has(e));
-    },
+    getEvents: getEvents as DevToolReceiver<any, any>['getEvents'],
     send(sessionId, command) {
       const socket = sessions.get(sessionId)?.socket;
       if (!socket || socket.readyState !== socket.OPEN) return false;
-      const envelope: CommandEnvelope = { sessionId, command };
+      const envelope: CommandEnvelope<any> = { sessionId, command };
       socket.send(JSON.stringify(envelope));
       return true;
     },
@@ -273,6 +300,7 @@ export function createReceiver(options: ReceiverOptions = {}): DevToolReceiver {
       });
     },
   };
+  return receiver;
 }
 
 const GLOBAL_KEY = Symbol.for('rn-devtool-bridge.receiver');
@@ -281,7 +309,7 @@ const GLOBAL_KEY = Symbol.for('rn-devtool-bridge.receiver');
  * One receiver per process. Use this in Next.js: route modules are re-evaluated
  * on hot reload, and calling createReceiver() each time would hit "port in use".
  */
-export function getReceiver(options?: ReceiverOptions): DevToolReceiver {
-  const g = globalThis as Record<symbol, DevToolReceiver | undefined>;
+export function getReceiver<E extends EventMap = {}, C extends CommandMap = {}>(options?: ReceiverOptions): DevToolReceiver<E, C> {
+  const g = globalThis as Record<symbol, DevToolReceiver<any, any> | undefined>;
   return (g[GLOBAL_KEY] ??= createReceiver(options));
 }

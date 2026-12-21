@@ -39,6 +39,8 @@ await receiver.ready;
 
 const seen = [];
 receiver.onEvent((e) => seen.push(e));
+const onlyCustom = [];
+receiver.on('CUSTOM', (e) => onlyCustom.push(e));
 let sessionsUpdates = 0;
 receiver.onSessionsChange(() => sessionsUpdates++);
 
@@ -52,7 +54,10 @@ const [session] = receiver.getSessions();
 assert.equal(session.id, devtool.sessionId);
 assert.equal(session.hello.appName, 'TestApp');
 assert.equal(session.connected, true);
-console.log('✓ HELLO and custom event delivered, session registered');
+assert.equal(onlyCustom.length, 1);
+assert.deepEqual(onlyCustom[0].payload, { hello: 'world' });
+assert.equal(receiver.getEvents(undefined, 'CUSTOM').length, 1);
+console.log('✓ HELLO and custom event delivered, session registered, on(type) filters');
 
 // ---- network ----
 const uninstall = captureNetwork(devtool);

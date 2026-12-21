@@ -1,6 +1,12 @@
-// Reads Redux state from a Metro-connected RN app via CDP Runtime.evaluate.
+// Reads Redux state from the RN app. Prefers rn-devtool-bridge (reduxEnhancer in the app);
+// falls back to Metro CDP Runtime.evaluate on global.__REDUX_STORE__.
 // Short-lived connection so it does not hold the single Metro debugger slot.
 // Dev tool only: connects to localhost, never to a user-supplied host.
+import {
+  devtoolReceiver,
+  reduxSessionId,
+  requestReduxState,
+} from "@/lib/devtool-receiver";
 import {
   METRO_URL,
   readTargetIdFromUrl,
@@ -141,6 +147,32 @@ export async function GET(req: Request) {
   const path = url.searchParams.get("path")?.trim() ?? "";
   const targetId = readTargetIdFromUrl(url);
 
+  // 1) rn-devtool-bridge: app uses reduxEnhancer(devtool)
+  const receiver = devtoolReceiver();
+  const sessionId = reduxSessionId(receiver, url.searchParams.get("session"));
+  if (sessionId) {
+    const session = receiver.getSessions().find((s) => s.id === sessionId);
+    const title = session?.hello?.appName ?? "app";
+    try {
+      let state = await requestReduxState(receiver, sessionId);
+      if (path) state = pickPath(state, path);
+      return Response.json({
+        ok: true,
+        title,
+        source: "rn-devtool-bridge",
+        path: path || undefined,
+        fetchedAt: Date.now(),
+        state,
+      });
+    } catch (err) {
+      return Response.json(
+        { ok: false, title, source: "rn-devtool-bridge", error: (err as Error).message },
+        { status: path ? 400 : 504 },
+      );
+    }
+  }
+
+  // 2) Metro CDP fallback: global.__REDUX_STORE__
   try {
     const target = await resolveMetroInspectorTarget(targetId, req.signal);
     if (!target) {

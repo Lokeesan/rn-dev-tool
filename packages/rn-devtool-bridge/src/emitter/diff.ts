@@ -1,7 +1,7 @@
 // Small structural diff for immutable state. Identical references are skipped
 // without descending, so with Redux it only walks the branches that changed.
 
-import type { StateChange } from '../protocol.js';
+import type { StateChange } from '../protocol.ts';
 
 const isObj = (v: unknown): v is Record<string | number, unknown> =>
   v !== null && typeof v === 'object' && !(v instanceof Date);

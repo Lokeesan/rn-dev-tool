@@ -1,21 +1,49 @@
 # rn-devtool-bridge
 
-Send structured events from a React Native app to your dev tool, and commands back.
+A dev tool for React Native: captures API calls (with curl), Redux and your own events in the app, and shows them in a local dashboard that starts with Metro.
+
+## Quick start
+
+```sh
+yarn add -D rn-devtool-bridge
+```
+
+```js
+// metro.config.js: starts the dashboard (http://localhost:8098) with Metro
+const { withRnDevtool } = require('rn-devtool-bridge/metro');
+module.exports = withRnDevtool(config);
+```
+
+```ts
+// src/devtool.ts, imported first in index.js
+import { createEmitter, captureNetwork } from 'rn-devtool-bridge/emitter';
+export const devtool = createEmitter({ appName: 'MyApp' }); // no-op outside __DEV__
+captureNetwork(devtool);
+```
+
+```ts
+// store.ts
+enhancers: (getDefault) => getDefault().concat(reduxEnhancer(devtool)),
+```
+
+Run `npx react-native start` (or `expo start`) and the dashboard opens. Full setup, dashboard guide and troubleshooting are in the [repo README](../../README.md).
+
+## What's in the package
 
 ```
-React Native app                                     Dev tool (Node: Next.js server, CLI...)
+React Native app                                     Dashboard process (Node)
 createEmitter() ── WebSocket ws://<host>:8099/app ──▶ createReceiver() / getReceiver()
-  captureNetwork()   batched JSON events              onEvent(), getSessions(), getEvents()
+  captureNetwork()   batched JSON events              onEvent(), on(), getSessions(), getEvents()
   reduxEnhancer()  ◀──────── commands ──────────────  send(sessionId, command)
   emit(type, payload)
 ```
 
-Two entry points:
-
-| Import | Runs in | Use |
+| Import / command | Runs in | Use |
 |---|---|---|
-| `rn-devtool-bridge/emitter` | React Native app | `createEmitter`, `captureNetwork`, `reduxEnhancer` |
-| `rn-devtool-bridge/receiver` | Node.js (never the browser) | `createReceiver`, `getReceiver` |
+| `rn-devtool-bridge/emitter` | React Native app | `createEmitter`, `captureNetwork`, `reduxEnhancer`, `buildCurl` |
+| `rn-devtool-bridge/metro` | `metro.config.js` | `withRnDevtool(config, options)` |
+| `npx rn-devtool` | terminal | starts the dashboard by hand (`--help` for options) |
+| `rn-devtool-bridge/receiver` | Node.js (never the browser) | `createReceiver`, `getReceiver`, for building your own tooling |
 | `rn-devtool-bridge/protocol` | both | event and command types |
 
 ## Emitter (React Native app)
@@ -27,12 +55,12 @@ import { createEmitter, captureNetwork } from 'rn-devtool-bridge/emitter';
 export const devtool = createEmitter({ appName: 'MyApp', appVersion: '1.4.0' });
 captureNetwork(devtool); // axios, fetch, RTK Query, Apollo... all go through XHR in RN
 
-// anywhere: your own events
-devtool.emit('PAYMENT_STEP', { step: 'card-entered' });
+// anywhere: send events (your own event names need a type map, see Types)
+devtool.emit('LOG', { level: 'info', args: ['checkout opened'] });
 
-// listen for your own commands from the dev tool
+// commands from the dev tool (your own commands need a type map too)
 devtool.onCommand((cmd) => {
-  if (cmd.type === 'CLEAR_CACHE') clearCache();
+  if (cmd.type === 'DISPATCH') console.log('dev tool dispatched', cmd.action.type);
 });
 ```
 
@@ -84,38 +112,49 @@ receiver.send(sessionId, { type: 'DISPATCH', action: { type: 'cart/clear' } });
 receiver.send(sessionId, { type: 'SET_STATE', state: savedState });     // time travel / import
 ```
 
-### Example: Next.js route that streams events to the browser (SSE)
+The bundled dashboard already does this: it starts the receiver at boot, streams events to the browser from `GET /api/rn-events` (SSE) and sends commands with `POST /api/rn-command`.
+
+## Types
+
+Everything is typed. Built-in events and commands work with no setup. For your own, declare one map and use it on both sides:
 
 ```ts
-// src/app/api/rn-events/route.ts
-import { getReceiver } from 'rn-devtool-bridge/receiver';
-
-export const dynamic = 'force-dynamic';
-
-export async function GET(req: Request) {
-  const receiver = getReceiver();
-  await receiver.ready;
-  const enc = new TextEncoder();
-  let cleanup = () => {};
-
-  const stream = new ReadableStream({
-    start(ctrl) {
-      const send = (event: string, data: unknown) =>
-        ctrl.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
-      send('sessions', receiver.getSessions());
-      send('history', receiver.getEvents());
-      const offEvent = receiver.onEvent((e) => send('event', e));
-      const offSessions = receiver.onSessionsChange((s) => send('sessions', s));
-      cleanup = () => { offEvent(); offSessions(); };
-      req.signal.addEventListener('abort', () => { cleanup(); try { ctrl.close(); } catch {} });
-    },
-    cancel() { cleanup(); },
-  });
-  return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
-}
+// shared types, e.g. devtool-types.ts (copy into both projects or share a file)
+export type MyEvents = {
+  PAYMENT_STEP: { step: 'card' | 'otp'; amount: number };
+};
+export type MyCommands = {
+  CLEAR_CACHE: {};
+  SET_FLAG: { name: string; on: boolean };
+};
 ```
 
-Commands from the browser go through a POST route that calls `receiver.send(...)`.
+```ts
+// React Native app
+const devtool = createEmitter<MyEvents, MyCommands>({ appName: 'MyApp' });
+devtool.emit('PAYMENT_STEP', { step: 'otp', amount: 10 }); // ✅
+devtool.emit('PAYMENT_STEP', { step: 'pin' });              // ❌ type error
+devtool.onCommand((cmd) => {
+  if (cmd.type === 'SET_FLAG') setFlag(cmd.name, cmd.on);   // cmd narrowed
+});
+```
+
+```ts
+// dev tool
+const receiver = getReceiver<MyEvents, MyCommands>();
+receiver.onEvent((e) => {
+  if (e.type === 'API_RESPONSE') e.payload.status;  // number
+  if (e.type === 'PAYMENT_STEP') e.payload.amount;  // number
+});
+receiver.on('API_REQUEST', (e) => copy(e.payload.curl));     // only that type, payload typed
+receiver.getEvents(sessionId, 'REDUX_ACTION');               // typed history
+receiver.send(sessionId, { type: 'SET_FLAG', name: 'x', on: true }); // ✅
+receiver.send(sessionId, { type: 'REBOOT' });                         // ❌ type error
+```
+
+Useful exported types (from `rn-devtool-bridge/protocol`, also re-exported by both entry points): `AnyEvent<E>`, `EventOf<'API_RESPONSE', E>`, `AnyCommand<C>`, `CommandOf<'DISPATCH', C>`, every payload type (`ApiRequestPayload`, `ReduxActionPayload`, ...), `BuiltInEvents`, `BuiltInCommands`.
+
+Types are checked at compile time only. The receiver trusts the event name it gets, so keep the app and dev tool on the same map.
 
 ## Events
 
@@ -133,10 +172,14 @@ Every event has `id`, `sessionId`, `type`, `timestamp`, `payload`. Each app laun
 
 ## Develop
 
+This package lives in the dashboard's repo at `packages/rn-devtool-bridge`.
+
 ```sh
 npm install
-npm test      # builds, then runs a real emitter against a real receiver over WebSocket
-npm run build # dist/ (ESM + .d.ts)
+npm test                  # build, type tests (test/types.ts), then a real emitter against a real receiver over WebSocket
+npm run build             # dist/ (ESM + .d.ts)
+npm run build:dashboard   # next build of the repo root (standalone) -> dashboard/
+npm pack                  # all of the above + tarball (same as what npm publish ships)
 ```
 
-Metro needs package `exports` support to resolve `rn-devtool-bridge/emitter`; it's on by default from React Native 0.79.
+Metro needs package `exports` support to resolve `rn-devtool-bridge/emitter`; it's on by default from React Native 0.79 (older: `resolver.unstable_enablePackageExports = true`).

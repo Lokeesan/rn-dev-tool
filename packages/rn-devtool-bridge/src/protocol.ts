@@ -3,23 +3,17 @@
 export const PROTOCOL_VERSION = 1;
 export const DEFAULT_PORT = 8099;
 
-/** Built-in event types. Any other string is allowed for your own events. */
-export type BuiltInEventType =
-  | 'HELLO'
-  | 'API_REQUEST'
-  | 'API_RESPONSE'
-  | 'API_ERROR'
-  | 'REDUX_INIT'
-  | 'REDUX_ACTION'
-  | 'REDUX_STATE'
-  | 'LOG';
+/** Payload type for each event name. Extend it with your own events (see `Events`). */
+export type EventMap = object;
 
-export type EventType = BuiltInEventType | (string & {});
+/** Payload type for each command name (fields besides `type`). */
+export type CommandMap = object;
 
-export interface DevToolEvent<P = unknown> {
+/** Every event on the wire has this envelope. */
+export interface DevToolEvent<P = unknown, T extends string = string> {
   id: string;
   sessionId: string;
-  type: EventType;
+  type: T;
   timestamp: number;
   payload: P;
 }
@@ -83,17 +77,64 @@ export interface ReduxStatePayload {
   state: unknown;
 }
 
-// ---------- commands (dev tool -> app) ----------
+export interface LogPayload {
+  level: 'log' | 'info' | 'warn' | 'error' | 'debug';
+  args: unknown[];
+}
 
-export type BuiltInCommand =
-  | { type: 'GET_STATE' }
-  | { type: 'DISPATCH'; action: { type: string; [k: string]: unknown } }
-  | { type: 'SET_STATE'; state: unknown };
+// ---------- built-in maps ----------
 
-export type DevToolCommand = BuiltInCommand | { type: string & {}; [k: string]: unknown };
+export interface BuiltInEvents {
+  HELLO: HelloPayload;
+  API_REQUEST: ApiRequestPayload;
+  API_RESPONSE: ApiResponsePayload;
+  API_ERROR: ApiErrorPayload;
+  REDUX_INIT: ReduxStatePayload;
+  REDUX_ACTION: ReduxActionPayload;
+  REDUX_STATE: ReduxStatePayload;
+  LOG: LogPayload;
+}
 
-/** What actually travels over the socket from receiver to app. */
-export interface CommandEnvelope {
+export interface BuiltInCommands {
+  GET_STATE: {};
+  DISPATCH: { action: { type: string; [k: string]: unknown } };
+  SET_STATE: { state: unknown };
+}
+
+export type BuiltInEventType = keyof BuiltInEvents;
+export type BuiltInCommandType = keyof BuiltInCommands;
+
+// ---------- combining built-ins with your own ----------
+
+/** Built-in events plus your own. `E` maps event name -> payload. */
+export type Events<E extends EventMap = {}> = BuiltInEvents & E;
+
+/** Built-in commands plus your own. `C` maps command name -> extra fields. */
+export type Commands<C extends CommandMap = {}> = BuiltInCommands & C;
+
+/** Event names available with your map. */
+export type EventType<E extends EventMap = {}> = Extract<keyof Events<E>, string>;
+
+/** One concrete event, e.g. `EventOf<'API_REQUEST'>` has `payload: ApiRequestPayload`. */
+export type EventOf<K extends EventType<E>, E extends EventMap = {}> = DevToolEvent<Events<E>[K], K>;
+
+/**
+ * Union of every event. Narrow it with `event.type`:
+ *   if (event.type === 'API_RESPONSE') event.payload.status // number
+ */
+export type AnyEvent<E extends EventMap = {}> = { [K in EventType<E>]: EventOf<K, E> }[EventType<E>];
+
+/** Command names available with your map. */
+export type CommandType<C extends CommandMap = {}> = Extract<keyof Commands<C>, string>;
+
+/** One concrete command, e.g. `CommandOf<'DISPATCH'>` is `{ type: 'DISPATCH'; action: ... }`. */
+export type CommandOf<K extends CommandType<C>, C extends CommandMap = {}> = { type: K } & Commands<C>[K];
+
+/** Union of every command. Narrow it with `command.type`. */
+export type AnyCommand<C extends CommandMap = {}> = { [K in CommandType<C>]: CommandOf<K, C> }[CommandType<C>];
+
+/** What travels over the socket from receiver to app. */
+export interface CommandEnvelope<C extends CommandMap = {}> {
   sessionId: string;
-  command: DevToolCommand;
+  command: AnyCommand<C>;
 }

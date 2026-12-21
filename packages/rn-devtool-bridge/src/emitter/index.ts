@@ -6,13 +6,13 @@
 //   captureNetwork(devtool);
 //   devtool.emit('CHECKOUT_STEP', { step: 2 });                  // your own events
 
-export { createEmitter } from './emitter.js';
-export type { DevToolEmitter, EmitterOptions, CommandHandler } from './emitter.js';
-export { captureNetwork } from './network.js';
-export type { CaptureNetworkOptions } from './network.js';
-export { reduxEnhancer, SET_STATE_ACTION } from './redux.js';
-export type { ReduxEnhancerOptions } from './redux.js';
-export { toSerializable, redact } from './serialize.js';
-export { buildCurl } from './curl.js';
-export type { CurlInput } from './curl.js';
-export * from '../protocol.js';
+export { createEmitter } from './emitter.ts';
+export type { DevToolEmitter, EmitterOptions, CommandHandler } from './emitter.ts';
+export { captureNetwork } from './network.ts';
+export type { CaptureNetworkOptions } from './network.ts';
+export { reduxEnhancer, SET_STATE_ACTION } from './redux.ts';
+export type { ReduxEnhancerOptions } from './redux.ts';
+export { toSerializable, redact } from './serialize.ts';
+export { buildCurl } from './curl.ts';
+export type { CurlInput } from './curl.ts';
+export * from '../protocol.ts';
