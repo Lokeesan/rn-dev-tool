@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// rn-devtool: starts the dashboard (prebuilt Next.js server in ../dashboard) and,
+// rn-dev-tool: starts the dashboard (prebuilt Next.js server in ../dashboard) and,
 // inside it, the receiver that React Native apps connect to. Opens the browser.
 //
-//   npx rn-devtool [--port 8098] [--receiver-port 8099] [--metro-url http://localhost:8081] [--no-open]
+//   npx rn-dev-tool [--port 8098] [--receiver-port 8099] [--metro-url http://localhost:8081] [--no-open]
 
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -26,9 +26,9 @@ function parseArgs(argv) {
     else if (a === '--parent-pid') opts.parentPid = Number(next()); // used by the Metro integration
     else if (a === '--version' || a === '-v') { console.log(version); process.exit(0); }
     else if (a === '--help' || a === '-h') {
-      console.log(`rn-devtool ${version}
+      console.log(`rn-dev-tool ${version}
 
-Usage: rn-devtool [options]
+Usage: rn-dev-tool [options]
 
   --port, -p <n>         Dashboard port (default 8098)
   --receiver-port <n>    Port the RN app connects to (default 8099)
@@ -45,7 +45,7 @@ Usage: rn-devtool [options]
 
 const opts = parseArgs(process.argv.slice(2));
 const url = `http://localhost:${opts.port}`;
-const log = (...a) => { if (!opts.quiet) console.log('[rn-devtool]', ...a); };
+const log = (...a) => { if (!opts.quiet) console.log('[rn-dev-tool]', ...a); };
 
 async function isUp() {
   try {
@@ -70,9 +70,9 @@ function openBrowser() {
 }
 
 if (!existsSync(server)) {
-  console.error(`[rn-devtool] Dashboard build not found at ${server}.
+  console.error(`[rn-dev-tool] Dashboard build not found at ${server}.
 This happens when the package is used from source. Build it with:
-  npm run build:dashboard   (inside packages/rn-devtool-bridge)`);
+  npm run build:dashboard   (inside packages/rn-dev-tool)`);
   process.exit(1);
 }
 

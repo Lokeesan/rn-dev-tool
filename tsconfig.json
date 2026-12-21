@@ -21,8 +21,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "rn-devtool-bridge/receiver": ["./packages/rn-devtool-bridge/src/receiver/index.ts"],
-      "rn-devtool-bridge/protocol": ["./packages/rn-devtool-bridge/src/protocol.ts"]
+      "rn-dev-tool/receiver": ["./packages/rn-dev-tool/src/receiver/index.ts"],
+      "rn-dev-tool/protocol": ["./packages/rn-dev-tool/src/protocol.ts"]
     }
   },
   "include": [

@@ -1,6 +1,6 @@
-// Client-side store for rn-devtool-bridge events, fed by /api/rn-events (SSE).
+// Client-side store for rn-dev-tool events, fed by /api/rn-events (SSE).
 // One shared EventSource for the whole dashboard, like rn-log-stream.
-import type { AnyEvent, AnyCommand } from "rn-devtool-bridge/protocol";
+import type { AnyEvent, AnyCommand } from "rn-dev-tool/protocol";
 
 export type DevtoolSession = {
   id: string;
@@ -26,7 +26,7 @@ function notify() {
 
 function statusText() {
   const live = sessions.filter((s) => s.connected);
-  if (!live.length) return "Waiting for app (rn-devtool-bridge)…";
+  if (!live.length) return "Waiting for app (rn-dev-tool)…";
   const names = live.map((s) => s.hello?.appName ?? "app").join(", ");
   return `Connected: ${names}`;
 }

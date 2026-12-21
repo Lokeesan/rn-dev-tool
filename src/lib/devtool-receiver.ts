@@ -1,5 +1,5 @@
-// Server-only: the shared rn-devtool-bridge receiver for this Next.js process.
-import { getReceiver, type DevToolReceiver } from "rn-devtool-bridge/receiver";
+// Server-only: the shared rn-dev-tool receiver for this Next.js process.
+import { getReceiver, type DevToolReceiver } from "rn-dev-tool/receiver";
 
 export const RECEIVER_PORT = Number(process.env.RN_DEVTOOL_RECEIVER_PORT ?? 8099);
 
@@ -11,10 +11,10 @@ export async function startDevtoolReceiver() {
   const receiver = devtoolReceiver();
   try {
     await receiver.ready;
-    console.log(`[rn-devtool] receiver listening on ws://0.0.0.0:${RECEIVER_PORT}/app`);
+    console.log(`[rn-dev-tool] receiver listening on ws://0.0.0.0:${RECEIVER_PORT}/app`);
   } catch (err) {
     console.warn(
-      `[rn-devtool] receiver could not start on port ${RECEIVER_PORT}: ${(err as Error).message}. ` +
+      `[rn-dev-tool] receiver could not start on port ${RECEIVER_PORT}: ${(err as Error).message}. ` +
         "Is another dashboard already running? Set RN_DEVTOOL_RECEIVER_PORT to use another port.",
     );
   }

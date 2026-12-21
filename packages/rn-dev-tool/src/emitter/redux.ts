@@ -16,7 +16,7 @@ import { diffState } from './diff.ts';
 import { toSerializable } from './serialize.ts';
 
 
-export const SET_STATE_ACTION = '@@rn-devtool/SET_STATE';
+export const SET_STATE_ACTION = '@@rn-dev-tool/SET_STATE';
 
 export interface ReduxEnhancerOptions {
   /** Action types not reported. Strings match exactly. */
