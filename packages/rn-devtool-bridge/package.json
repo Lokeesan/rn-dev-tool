@@ -1,6 +1,6 @@
 {
   "name": "rn-devtool-bridge",
-  "version": "0.1.2",
+  "version": "0.1.0",
   "description": "React Native dev tool: send network, Redux and custom events from your app to a local dashboard that starts with Metro.",
   "license": "MIT",
   "type": "module",
