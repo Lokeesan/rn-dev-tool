@@ -96,10 +96,27 @@ const child = spawn(process.execPath, [server], {
   },
 });
 
-const stop = () => { if (!child.killed) child.kill('SIGTERM'); };
-process.on('SIGINT', () => { stop(); process.exit(130); });
-process.on('SIGTERM', () => { stop(); process.exit(143); });
-process.on('exit', stop);
+const childAlive = () => child.exitCode === null && child.signalCode === null;
+const kill = (sig) => { if (childAlive()) { try { child.kill(sig); } catch { /* already gone */ } } };
+
+// The server ignores SIGTERM while an app or browser is still connected (open WebSocket /
+// event stream), which left it holding the receiver port after Metro stopped. Ask nicely,
+// then force-kill after a short grace period so the ports are always freed.
+let stopping = false;
+function shutdown(code) {
+  if (stopping) return;
+  stopping = true;
+  kill('SIGTERM');
+  if (!childAlive()) process.exit(code);
+  const force = setTimeout(() => { kill('SIGKILL'); process.exit(code); }, 1500);
+  child.once('exit', () => { clearTimeout(force); process.exit(code); });
+}
+const stop = () => shutdown(0);
+
+process.on('SIGINT', () => shutdown(130));
+process.on('SIGTERM', () => shutdown(143));
+process.on('SIGHUP', () => shutdown(129));
+process.on('exit', () => kill('SIGKILL')); // last resort: never leave the server behind
 child.on('exit', (code) => process.exit(code ?? 0));
 
 // Started by Metro: stop when Metro is gone, even if it was killed without cleanup.

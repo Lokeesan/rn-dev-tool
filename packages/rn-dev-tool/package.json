@@ -1,6 +1,6 @@
 {
   "name": "rn-dev-tool",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "React Native dev tool: send network, Redux and custom events from your app to a local dashboard that starts with Metro.",
   "license": "MIT",
   "type": "module",
@@ -51,9 +51,9 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/fix-dts.mjs",
     "build:dashboard": "node scripts/build-dashboard.mjs",
-    "prepare": "tsc -p tsconfig.json",
+    "prepare": "tsc -p tsconfig.json && node scripts/fix-dts.mjs",
     "prepack": "npm run build && npm run build:dashboard",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:types": "tsc -p test/tsconfig.json",

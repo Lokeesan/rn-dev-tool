@@ -91,13 +91,13 @@ function formatLogTime(ts: number) {
 }
 
 const LOG_ROW =
-  "grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 bg-gray-100 border-1 border-gray-200 rounded-lg mb-2 py-2";
+  "grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 bg-muted border border-border rounded-lg mb-2 py-2";
 
 function LogTime({ ts }: { ts: number }) {
   return (
     <time
       dateTime={new Date(ts).toISOString()}
-      className="shrink-0 tabular-nums text-muted-foreground px-2 text-center border-r border-gray-200"
+      className="shrink-0 tabular-nums text-muted-foreground px-2 text-center border-r border-border"
     >
       {formatLogTime(ts)}
     </time>
