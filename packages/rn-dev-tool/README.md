@@ -2,6 +2,8 @@
 
 A dev tool for React Native: captures API calls (with curl), Redux and your own events in the app, and shows them in a local dashboard that starts with Metro.
 
+![RN Requests page: every API call from the app with its method, status, path, time and number of calls](../../docs/images/requests.jpg)
+
 ## Quick start
 
 ```sh
