@@ -188,7 +188,7 @@ export function RnRequests() {
       <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[11px] text-muted-foreground">
-            API calls from rn-dev-tool, plus Metro console groups (🌐 METHOD: … STATUS: …)
+            API calls from rn-dev-tool
           </p>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />

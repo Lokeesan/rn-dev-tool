@@ -420,15 +420,16 @@ export function RnStore() {
             <div className="space-y-2 p-4 font-mono text-xs">
               <p className="text-destructive">{payload.error}</p>
               <p className="text-muted-foreground">
-                Expose the store in your RN app:
+                Setup Redux store in your RN app:
                 <br />
                 <code className="text-foreground">
-                  {"if (__DEV__) global.__REDUX_STORE__ = store;"}
+                  {`
+                    const store = configureStore({
+                      reducer: /* your reducer */,
+                      enhancers: (getDefault) => getDefault().concat(reduxEnhancer(devtool)),
+                    });
+                  `}
                 </code>
-              </p>
-              <p className="text-muted-foreground">
-                Note: Metro allows one debugger at a time — Refresh briefly
-                steals the slot from RN Logs if that page is open.
               </p>
             </div>
           ) : (

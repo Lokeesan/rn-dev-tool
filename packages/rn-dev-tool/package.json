@@ -15,6 +15,15 @@
     "metro.d.ts",
     "LICENSE"
   ],
+  "keywords": [
+    "react-native",
+    "redux",
+    "dev-tool",
+    "network",
+    "api",
+    "redux-devtools",
+    "react-native-devtool"
+  ],
   "exports": {
     "./emitter": {
       "types": "./dist/emitter/index.d.ts",
